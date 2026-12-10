@@ -2,6 +2,9 @@
 //! and message-oriented (CAN, UDP, BLE GATT) links via split reader/writer tasks.
 
 pub mod mock;
+pub mod tcp;
+pub mod uart;
+pub mod udp;
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
@@ -63,6 +66,15 @@ pub struct TransportRegistry {
 impl TransportRegistry {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Creates a registry pre-loaded with all built-in production transports (`uart`, `tcp`, `udp`).
+    pub fn with_builtins() -> Self {
+        let reg = Self::new();
+        reg.register(Arc::new(uart::UartTransportFactory));
+        reg.register(Arc::new(tcp::TcpTransportFactory));
+        reg.register(Arc::new(udp::UdpTransportFactory));
+        reg
     }
 
     pub fn register(&self, factory: Arc<dyn TransportFactory>) {

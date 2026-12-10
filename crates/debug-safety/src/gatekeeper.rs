@@ -299,9 +299,7 @@ impl SafetyGatekeeper {
         sample: &SignalSample,
         now_mono_ns: u64,
     ) -> Option<EStopEvent> {
-        let Some(val) = sample.value.as_f64() else {
-            return None;
-        };
+        let val = sample.value.as_f64()?;
 
         // Evaluate L0 first (highest authority), then L1, then active non-expired L2.
         let ordered_rules: Vec<SafetyRule> = self.all_active_rules(now_mono_ns).cloned().collect();
