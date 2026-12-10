@@ -16,6 +16,27 @@ permissions:
   contents: read
 
 jobs:
+  workspace-rust:
+    name: Workspace clippy + test
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+
+      - name: Clippy & Test Workspace
+        run: |
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo test --workspace
+
   rust:
     name: Rust test
     # macOS matches the release runner and needs no extra system packages for Tauri.
