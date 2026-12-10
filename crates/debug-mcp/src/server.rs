@@ -73,12 +73,16 @@ impl McpServer {
                     .map_err(|e| e.to_string())
             }
             "open_channel" => {
-                let kind = args.get("kind").and_then(|v| v.as_str()).unwrap_or("");
+                let kind = args.get("kind").and_then(|v| v.as_str()).unwrap_or("").trim();
                 let channel_id = args
                     .get("channel_id")
                     .and_then(|v| v.as_str())
                     .unwrap_or("")
+                    .trim()
                     .to_string();
+                if kind.is_empty() || channel_id.is_empty() {
+                    return Self::tool_error(id, "kind and channel_id must be non-empty");
+                }
                 let config = args.get("config").cloned().unwrap_or_else(|| json!({}));
                 self.session
                     .open_channel(kind, channel_id.clone(), config)

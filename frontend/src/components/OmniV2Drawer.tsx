@@ -33,6 +33,15 @@ export const OmniV2Drawer: React.FC = () => {
   const handleApproveL0 = async (p: L0ChangeProposal) => {
     const isHighRisk =
       p.semantic_direction === 'relax' || p.semantic_direction === 'remove';
+    if (
+      isHighRisk &&
+      !window.confirm(
+        `High-risk L0 ${p.semantic_direction.toUpperCase()} on "${p.target_rule_id}". Confirm signing and committing?`
+      )
+    ) {
+      setStatusMsg(`Cancelled high-risk L0 commit for ${p.proposal_id}`);
+      return;
+    }
     try {
       const newVer = await omniApi.commitL0Proposal({
         proposal_id: p.proposal_id,
