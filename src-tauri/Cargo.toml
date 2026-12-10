@@ -25,6 +25,11 @@ encoding_rs = "0.8"
 dirs = "5.0"
 reqwest = { version = "0.12", features = ["json", "stream"] }
 futures-util = "0.3"
+debug-core = { path = "../crates/debug-core" }
+debug-transport = { path = "../crates/debug-transport" }
+debug-pipeline = { path = "../crates/debug-pipeline" }
+debug-safety = { path = "../crates/debug-safety" }
+debug-mcp = { path = "../crates/debug-mcp" }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
