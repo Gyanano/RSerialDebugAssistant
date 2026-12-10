@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 
 pub struct MockTransportReader {
     channel_id: ChannelId,
+    source: String,
     seq: u64,
     rx_queue: VecDeque<Bytes>,
 }
@@ -32,7 +33,7 @@ impl TransportReader for MockTransportReader {
             t_wall: Utc::now(),
             payload,
             meta: TransportMeta::MockReplay {
-                source: "scripted".into(),
+                source: self.source.clone(),
             },
         }))
     }
@@ -102,9 +103,16 @@ impl TransportFactory for MockTransportFactory {
         }])
     }
 
-    async fn open(&self, channel_id: ChannelId, _config: serde_json::Value) -> Result<SplitTransport> {
+    async fn open(&self, channel_id: ChannelId, config: serde_json::Value) -> Result<SplitTransport> {
+        let source = config
+            .get("source")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or("scripted")
+            .to_string();
         let reader = MockTransportReader {
             channel_id,
+            source,
             seq: 0,
             rx_queue: VecDeque::from(self.scripted_rx.clone()),
         };

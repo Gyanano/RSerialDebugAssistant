@@ -56,22 +56,37 @@ pub const GUI_DEFAULT: BatchPolicy = BatchPolicy {
 };
 
 struct ChannelCounters {
-    session: AtomicU64,
-    seq: AtomicU64,
+    /// Protects `(session, seq)` together so session resets and frame allocation never tear.
+    inner: Mutex<(SessionId, u64)>,
 }
 
 impl ChannelCounters {
     fn new(session: SessionId) -> Self {
         Self {
-            session: AtomicU64::new(session),
-            seq: AtomicU64::new(0),
+            inner: Mutex::new((session, 0)),
         }
+    }
+
+    fn reset_session(&self, session: SessionId) {
+        let mut g = self.inner.lock().unwrap();
+        *g = (session, 0);
+    }
+
+    fn current_session(&self) -> SessionId {
+        self.inner.lock().unwrap().0
+    }
+
+    fn next_identity(&self) -> (SessionId, u64) {
+        let mut g = self.inner.lock().unwrap();
+        g.1 += 1;
+        (g.0, g.1)
     }
 }
 
 struct SubscriberState {
     queue: VecDeque<TransportFrame>,
     dropped: u64,
+    last_flush: Instant,
 }
 
 struct SubscriberShared {
@@ -84,7 +99,6 @@ struct SubscriberShared {
 pub struct Subscription {
     shared: Arc<SubscriberShared>,
     policy: BatchPolicy,
-    last_flush: Mutex<Instant>,
 }
 
 impl Subscription {
@@ -105,12 +119,11 @@ impl Subscription {
         }
 
         let now = Instant::now();
-        let mut last_flush = self.last_flush.lock().unwrap();
 
-        if st.queue.len() == 1 && now.duration_since(*last_flush) >= policy.min_interval {
+        if st.queue.len() == 1 && now.duration_since(st.last_flush) >= policy.min_interval {
             let frame = st.queue.pop_front().unwrap();
             let dropped_before = std::mem::take(&mut st.dropped);
-            *last_flush = Instant::now();
+            st.last_flush = Instant::now();
             return Some(FrameBatch {
                 dropped_before,
                 frames: vec![frame],
@@ -140,7 +153,7 @@ impl Subscription {
         }
 
         let dropped_before = std::mem::take(&mut st.dropped);
-        *last_flush = Instant::now();
+        st.last_flush = Instant::now();
         Some(FrameBatch {
             dropped_before,
             frames,
@@ -176,8 +189,7 @@ impl EventBus {
         let entry = map
             .entry(channel_id.to_string())
             .or_insert_with(|| Arc::new(ChannelCounters::new(id)));
-        entry.seq.store(0, Ordering::SeqCst);
-        entry.session.store(id, Ordering::SeqCst);
+        entry.reset_session(id);
         id
     }
 
@@ -186,7 +198,7 @@ impl EventBus {
             .lock()
             .unwrap()
             .get(channel_id)
-            .map(|c| c.session.load(Ordering::SeqCst))
+            .map(|c| c.current_session())
             .unwrap_or(0)
     }
 
@@ -208,11 +220,12 @@ impl EventBus {
                     }),
             )
         };
+        let (session, seq) = counters.next_identity();
 
         TransportFrame {
             channel_id: channel_id.to_string(),
-            session: counters.session.load(Ordering::SeqCst),
-            seq: counters.seq.fetch_add(1, Ordering::SeqCst) + 1,
+            session,
+            seq,
             dir,
             t_mono_ns: mono_now_ns(),
             t_wall: Utc::now(),
@@ -244,21 +257,19 @@ impl EventBus {
     }
 
     pub fn subscribe(&self, filter: ChannelFilter, policy: BatchPolicy) -> Subscription {
+        let queue_frames = policy.queue_frames.max(1);
         let shared = Arc::new(SubscriberShared {
             filter,
             state: Mutex::new(SubscriberState {
                 queue: VecDeque::new(),
                 dropped: 0,
+                last_flush: Instant::now() - policy.min_interval,
             }),
             cond: Condvar::new(),
-            queue_frames: policy.queue_frames,
+            queue_frames,
         });
         self.subscribers.lock().unwrap().push(Arc::downgrade(&shared));
-        Subscription {
-            shared,
-            policy,
-            last_flush: Mutex::new(Instant::now() - policy.min_interval),
-        }
+        Subscription { shared, policy }
     }
 }
 

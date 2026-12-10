@@ -94,9 +94,9 @@ pub fn get_checksum_range(data: &[u8], start_index: isize, end_index: isize) -> 
     let len = data.len() as isize;
     let start = start_index.max(0);
     let end = if end_index < 0 {
-        len + end_index + 1
+        len.saturating_add(end_index).saturating_add(1)
     } else {
-        (end_index + 1).min(len)
+        end_index.saturating_add(1).min(len)
     };
     if start >= len || end <= start {
         return &[];

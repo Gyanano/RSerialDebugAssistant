@@ -49,6 +49,50 @@ impl GuardPredicate {
             _ => None,
         }
     }
+
+    /// Validates numeric finiteness and non-degenerate bounds before admission.
+    pub fn validate(&self) -> Result<(), SafetyReject> {
+        match self {
+            Self::MaxThreshold { signal, limit, .. } | Self::MinThreshold { signal, limit, .. } => {
+                if !limit.is_finite() {
+                    return Err(SafetyReject::InvalidPredicate(format!(
+                        "Threshold limit for signal '{signal}' must be finite (got {limit})"
+                    )));
+                }
+            }
+            Self::HeartbeatTimeout {
+                channel_id,
+                timeout_ms,
+            } => {
+                if *timeout_ms == 0 {
+                    return Err(SafetyReject::InvalidPredicate(format!(
+                        "HeartbeatTimeout for '{channel_id}' must be > 0 ms"
+                    )));
+                }
+            }
+            Self::TxRateLimit {
+                channel_id,
+                max_cmds_per_sec,
+            } => {
+                if *max_cmds_per_sec == 0 {
+                    return Err(SafetyReject::InvalidPredicate(format!(
+                        "TxRateLimit for '{channel_id}' must be > 0 cmds/sec"
+                    )));
+                }
+            }
+            Self::ForbiddenTxPrefix {
+                channel_id,
+                hex_prefix,
+            } => {
+                if hex_prefix.is_empty() {
+                    return Err(SafetyReject::InvalidPredicate(format!(
+                        "ForbiddenTxPrefix for '{channel_id}' must not be empty"
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,6 +108,16 @@ pub enum EmergencyAction {
     FreezeLeaseOnly { reason: String },
 }
 
+impl EmergencyAction {
+    /// Relative protective strength used by the monotonic ratchet (`FreezeAndInjectFrame` > `FreezeLeaseOnly`).
+    pub fn strength_rank(&self) -> u8 {
+        match self {
+            Self::FreezeLeaseOnly { .. } => 1,
+            Self::FreezeAndInjectFrame { .. } => 2,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SafetyRule {
     pub id: String,
@@ -72,9 +126,10 @@ pub struct SafetyRule {
     pub on_trigger: EmergencyAction,
     /// Required for `L2ExperimentSandbox` rules; identifies owning debug loop.
     pub experiment_id: Option<String>,
-    /// Optional dry-run shadow window: before this monotonic timestamp, hits are counted without firing E-Stop.
+    /// Dry-run shadow window (valid ONLY for `L2ExperimentSandbox`): before this monotonic timestamp,
+    /// hits are counted without firing E-Stop or blocking TX.
     pub shadow_until_mono_ns: Option<u64>,
-    /// Optional TTL expiration for automatic garbage collection (mandatory for L2).
+    /// TTL expiration for automatic garbage collection (mandatory for L2).
     pub expires_at_mono_ns: Option<u64>,
 }
 
@@ -113,14 +168,31 @@ pub enum SafetyReject {
     L1DeleteForbidden,
     #[error("UNKNOWN_SIGNAL: '{0}' is not registered in the active Codec symbol table")]
     UnknownSignal(String),
+    #[error("INVALID_PREDICATE: {0}")]
+    InvalidPredicate(String),
+    #[error("SHADOW_MODE_FORBIDDEN: shadow_until_mono_ns is only permitted on L2ExperimentSandbox (rejected on {0:?})")]
+    ShadowModeForbiddenForLayer(PolicyLayer),
     #[error("L2_QUOTA_EXCEEDED: experiment '{0}' reached max sandbox rule quota")]
     L2QuotaExceeded(String),
-    #[error("L2_INVALID_SCOPE: L2 rules require experiment_id and expires_at_mono_ns")]
+    #[error("L2_INVALID_SCOPE: L2 rules require non-empty experiment_id and expires_at_mono_ns")]
     L2InvalidScope,
+    #[error("L2_ALREADY_EXPIRED: L2 rule '{0}' expires_at_mono_ns is not in the future")]
+    L2AlreadyExpired(String),
+    #[error("PROPOSAL_ALREADY_EXISTS: pending proposal '{0}' cannot be overwritten")]
+    ProposalAlreadyExists(String),
     #[error("PROPOSAL_NOT_FOUND: '{0}'")]
     ProposalNotFound(String),
-    #[error("IN_FLIGHT_TX_ACTIVE: cannot commit L0 change until bus reaches quiescent point")]
-    NotQuiescent,
+    #[error("APPROVAL_MISMATCH: {0}")]
+    ApprovalMismatch(String),
+    #[error("HIGH_RISK_CONFIRMATION_REQUIRED: relaxing or removing L0 rule requires confirmed_high_risk=true")]
+    HighRiskConfirmationRequired,
+    #[error("NOT_QUIESCENT: cannot commit L0 change while {in_flight_tx} TX frames are in flight")]
+    NotQuiescent { in_flight_tx: usize },
     #[error("FIREWALL_BLOCKED: {0}")]
     FirewallBlocked(String),
+    #[error("RATE_LIMIT_EXCEEDED: rule '{rule_id}' limits channel to {max_cmds_per_sec} cmds/sec")]
+    RateLimitExceeded {
+        rule_id: String,
+        max_cmds_per_sec: u32,
+    },
 }

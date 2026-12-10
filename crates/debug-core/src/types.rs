@@ -63,8 +63,8 @@ pub struct TransportFrame {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(untagged)]
 pub enum SignalValue {
-    Float(f64),
     Int(i64),
+    Float(f64),
     Bool(bool),
     Text(String),
 }

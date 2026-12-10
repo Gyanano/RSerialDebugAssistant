@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Deterministic local safety kernel: L0 Propose-then-Sign, L1 Monotonic Ratchet, L2 Auto-GC Sandbox, TX Firewall, Epoch CAS, and <1ms E-Stop."
+description = "Deterministic local safety kernel: L0 Propose-then-Sign, L1 Monotonic Ratchet, L2 Auto-GC Sandbox, TX Firewall, Epoch CAS, and local E-Stop event generation."
 
 [dependencies]
 debug-core = { path = "../debug-core" }

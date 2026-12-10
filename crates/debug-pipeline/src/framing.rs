@@ -104,7 +104,7 @@ impl FrameSegmenter {
     ) -> Self {
         Self {
             config,
-            max_frame_bytes,
+            max_frame_bytes: max_frame_bytes.max(1),
             buffer: Vec::new(),
             last_data_time: now,
         }

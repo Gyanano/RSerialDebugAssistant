@@ -161,7 +161,7 @@ impl ChannelRuntime {
     pub async fn send_guarded(&self, req: &GuardedTxRequest) -> Result<usize, SafetyReject> {
         let now = mono_now_ns();
         {
-            let gk = self.gatekeeper.lock().unwrap();
+            let mut gk = self.gatekeeper.lock().unwrap();
             gk.validate_tx(req, now)?;
         }
 
@@ -322,7 +322,9 @@ mod tests {
             expires_at_mono_ns: None,
         };
 
-        let gatekeeper = Arc::new(Mutex::new(SafetyGatekeeper::new(vec![l0_rule], symbols)));
+        let gatekeeper = Arc::new(Mutex::new(
+            SafetyGatekeeper::try_new(vec![l0_rule], symbols).unwrap(),
+        ));
         {
             let mut gk = gatekeeper.lock().unwrap();
             gk.grant_lease(WriteLease {
