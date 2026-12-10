@@ -1,0 +1,14 @@
+[package]
+name = "debug-safety"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Deterministic local safety kernel: L0 Propose-then-Sign, L1 Monotonic Ratchet, L2 Auto-GC Sandbox, TX Firewall, Epoch CAS, and <1ms E-Stop."
+
+[dependencies]
+debug-core = { path = "../debug-core" }
+debug-pipeline = { path = "../debug-pipeline" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

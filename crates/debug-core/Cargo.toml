@@ -1,0 +1,12 @@
+[package]
+name = "debug-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Media-agnostic core domain types, monotonic clock, and multi-channel zero-copy event bus."
+
+[dependencies]
+bytes.workspace = true
+chrono.workspace = true
+serde.workspace = true

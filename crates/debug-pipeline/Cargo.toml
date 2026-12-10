@@ -1,0 +1,14 @@
+[package]
+name = "debug-pipeline"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Pluggable framing, checksums (ported from frontend), and protocol codecs for OmniDebug."
+
+[dependencies]
+anyhow.workspace = true
+bytes.workspace = true
+debug-core = { path = "../debug-core" }
+serde.workspace = true
+serde_json.workspace = true
