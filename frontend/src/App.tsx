@@ -1,13 +1,19 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import { Settings, PanelLeftClose, PanelLeft, ShieldCheck, X } from 'lucide-react';
+import { Settings, PanelLeftClose } from 'lucide-react';
 import PortSelector from './components/PortSelector';
 import ConfigPanel from './components/ConfigPanel';
 import LogViewer from './components/LogViewer';
 import SendPanel, { SEND_PANEL_MIN_HEIGHTS } from './components/SendPanel';
 import StatusBar from './components/StatusBar';
 import SettingsModal from './components/SettingsModal';
-import { OmniV2Drawer } from './components/OmniV2Drawer';
+import { ActivityRail } from './components/workbench/ActivityRail';
+import { ChannelTabBar } from './components/workbench/ChannelTabBar';
+import { TransportsWorkspace } from './components/workbench/TransportsWorkspace';
+import { SafetyCockpit } from './components/workbench/SafetyCockpit';
+import { BlackboxWorkspace } from './components/workbench/BlackboxWorkspace';
+import { WorkbenchViewId } from './components/workbench/registry';
+import { omniApi, SafetyStateSummary } from './utils/omniApi';
 import { SerialPortInfo, SerialConfig, LogEntry, ConnectionStatus, DataFormat, ChecksumConfig, QuickCommandList, QuickCommand, LineEnding, TextEncoding, FrameSegmentationConfig } from './types';
 import { useTheme } from './contexts/ThemeContext';
 import { useTranslation } from './i18n';
@@ -30,7 +36,6 @@ const INITIAL_COMMANDS = 20;
 // Layout constants
 const DEFAULT_SIDEBAR_WIDTH = 320;
 const MIN_SIDEBAR_WIDTH = 200;
-const COLLAPSED_SIDEBAR_WIDTH = 48;
 const AUTO_COLLAPSE_THRESHOLD = 640;
 const MIN_LOG_VIEWER_HEIGHT = 150;
 const DEFAULT_SEND_PANEL_MIN_HEIGHT = SEND_PANEL_MIN_HEIGHTS.normalText;
@@ -121,7 +126,9 @@ function App() {
   const [ports, setPorts] = useState<SerialPortInfo[]>([]);
   const [selectedPort, setSelectedPort] = useState<string>('');
   const [showSettings, setShowSettings] = useState(false);
-  const [showOmniDrawer, setShowOmniDrawer] = useState(false);
+  const [activeView, setActiveView] = useState<WorkbenchViewId>('console');
+  const [openOmniChannels, setOpenOmniChannels] = useState<string[]>([]);
+  const [omniSafety, setOmniSafety] = useState<SafetyStateSummary | null>(null);
   const [config, setConfig] = useState<SerialConfig>({
     baud_rate: 115200,
     data_bits: 'Eight',
@@ -338,8 +345,36 @@ function App() {
     setWasAutoCollapsed(false); // User manually toggled, so reset auto-collapse tracking
   }, []);
 
-  // Calculate effective sidebar width
-  const effectiveSidebarWidth = sidebarCollapsed ? COLLAPSED_SIDEBAR_WIDTH : sidebarWidth;
+  // OmniDebug v2 workbench state sync
+  const refreshOmniState = useCallback(async () => {
+    try {
+      const [channels, safety] = await Promise.all([
+        omniApi.listOpenChannels(),
+        omniApi.getSafetyState(),
+      ]);
+      setOpenOmniChannels(channels);
+      setOmniSafety(safety);
+    } catch {
+      // Non-Tauri browser preview fallback: keep defaults silently
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshOmniState();
+  }, [refreshOmniState, activeView]);
+
+  const handleCloseOmniChannel = useCallback(
+    async (channelId: string) => {
+      try {
+        await omniApi.closeChannel(channelId);
+        toast.success(`Closed channel ${channelId}`);
+        refreshOmniState();
+      } catch (err) {
+        toast.error(`Failed to close ${channelId}: ${err}`);
+      }
+    },
+    [refreshOmniState]
+  );
 
   // 使用useCallback确保函数能访问到最新的状态
   const loadPorts = useCallback(async () => {
@@ -692,63 +727,34 @@ function App() {
 
   return (
     <div className="h-screen flex flex-col" style={{ backgroundColor: colors.bgMain, color: colors.textPrimary }}>
-      {/* Main Content */}
+      {/* Workbench Shell */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Left Sidebar */}
-        <div
-          className="flex flex-col relative z-20 transition-[width] duration-200 ease-out"
-          style={{
-            width: effectiveSidebarWidth,
-            minWidth: effectiveSidebarWidth,
-            backgroundColor: colors.bgSidebar,
-            borderRight: `1px solid ${colors.borderDark}`,
-            backdropFilter: 'blur(20px)'
-          }}
-        >
-          {/* Collapsed Sidebar View */}
-          {sidebarCollapsed ? (
-            <div className="flex flex-col items-center pt-4">
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={toggleSidebarCollapse}
-                      className="h-9 w-9"
-                      style={{ color: colors.textSecondary }}
-                    >
-                      <PanelLeft size={20} />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>{t('sidebar.expandSidebar')}</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setShowOmniDrawer((prev) => !prev)}
-                      className="h-9 w-9 mt-2"
-                      style={{ color: showOmniDrawer ? colors.accent : colors.textSecondary }}
-                    >
-                      <ShieldCheck size={18} />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>OmniDebug v2 Kernel</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            </div>
-          ) : (
-            <>
+        {/* Far-Left IDE-Style Activity Rail */}
+        <ActivityRail
+          activeView={activeView}
+          onSelectView={setActiveView}
+          sidebarCollapsed={sidebarCollapsed}
+          onToggleSidebar={toggleSidebarCollapse}
+          onOpenSettings={() => setShowSettings(true)}
+          pendingL0Count={omniSafety?.pending_l0_proposals.length ?? 0}
+          openChannelCount={openOmniChannels.length}
+        />
+
+        {/* Context Sidebar (Serial Console configuration) */}
+        {activeView === 'console' && !sidebarCollapsed && (
+          <>
+            <div
+              className="flex flex-col relative z-20 transition-[width] duration-200 ease-out"
+              style={{
+                width: sidebarWidth,
+                minWidth: sidebarWidth,
+                backgroundColor: colors.bgSidebar,
+                borderRight: `1px solid ${colors.borderDark}`,
+                backdropFilter: 'blur(20px)',
+              }}
+            >
               {/* Header */}
-              <div className="p-4 pt-6 flex items-start justify-between" style={{ borderBottom: `1px solid ${colors.borderLight}` }}>
+              <div className="p-4 pt-5 flex items-start justify-between" style={{ borderBottom: `1px solid ${colors.borderLight}` }}>
                 <div className="flex-1 min-w-0">
                   <h1 className="text-base font-bold tracking-wide truncate" style={{ color: colors.textPrimary }}>{t('app.title')}</h1>
                   <p className="text-xs mt-0.5" style={{ color: colors.textTertiary }}>{t('app.subtitle')}</p>
@@ -769,24 +775,6 @@ function App() {
                       </TooltipTrigger>
                       <TooltipContent>
                         <p>{t('sidebar.collapseSidebar')}</p>
-                      </TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setShowOmniDrawer((prev) => !prev)}
-                          className="h-7 w-7"
-                          style={{ color: showOmniDrawer ? colors.accent : colors.textSecondary }}
-                        >
-                          <ShieldCheck size={16} />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        <p>OmniDebug v2 Kernel</p>
                       </TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
@@ -833,128 +821,128 @@ function App() {
                   disabled={connectionStatus.is_connected}
                 />
               </div>
-            </>
-          )}
-        </div>
+            </div>
 
-        {/* Sidebar Resize Handle */}
-        {!sidebarCollapsed && (
-          <div
-            className="w-1 hover:w-1 cursor-col-resize relative z-30 group"
-            onMouseDown={handleSidebarResizeStart}
-            style={{
-              backgroundColor: isResizingSidebar ? colors.accent : 'transparent',
-            }}
-          >
+            {/* Sidebar Resize Handle */}
             <div
-              className="absolute inset-y-0 -left-1 -right-1 group-hover:bg-opacity-50 transition-colors"
+              className="w-1 hover:w-1 cursor-col-resize relative z-30 group"
+              onMouseDown={handleSidebarResizeStart}
               style={{
                 backgroundColor: isResizingSidebar ? colors.accent : 'transparent',
               }}
-            />
-            <div
-              className="absolute inset-y-0 left-0 w-1 opacity-0 group-hover:opacity-100 transition-opacity"
-              style={{ backgroundColor: colors.accent }}
-            />
-          </div>
-        )}
-
-        {/* Main Content Area */}
-        <div ref={mainContentRef} className="flex-1 flex flex-col relative" style={{ backgroundColor: colors.bgMain }}>
-          {/* Log Viewer */}
-          <div
-            className="flex flex-col min-h-0"
-            style={{
-              height: logViewerHeight !== null ? logViewerHeight : undefined,
-              flex: logViewerHeight !== null ? 'none' : `${DEFAULT_LOG_VIEWER_RATIO} 1 0%`,
-              minHeight: MIN_LOG_VIEWER_HEIGHT,
-            }}
-          >
-            <LogViewer
-              logs={logs}
-              onClear={handleClearLogs}
-              onExport={handleExportLogs}
-              isConnected={connectionStatus.is_connected}
-            />
-          </div>
-
-          {/* Vertical Resize Handle */}
-          <div
-            className="h-1 cursor-row-resize relative z-30 group"
-            onMouseDown={handleVerticalResizeStart}
-            style={{
-              backgroundColor: isResizingVertical ? colors.accent : colors.borderDark,
-            }}
-          >
-            <div
-              className="absolute inset-x-0 -top-1 -bottom-1 group-hover:bg-opacity-50 transition-colors"
-              style={{
-                backgroundColor: isResizingVertical ? colors.accent : 'transparent',
-              }}
-            />
-            <div
-              className="absolute inset-x-0 top-0 h-1 opacity-0 group-hover:opacity-100 transition-opacity"
-              style={{ backgroundColor: colors.accent }}
-            />
-          </div>
-
-          {/* Send Panel */}
-          <div
-            className="flex-1 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.2)] z-20"
-            style={{
-              minHeight: sendPanelMinHeight,
-            }}
-          >
-            <SendPanel
-              value={sendText}
-              onChange={setSendText}
-              format={sendFormat}
-              onFormatChange={setSendFormat}
-              onSend={handleSendData}
-              isConnected={connectionStatus.is_connected}
-              config={config}
-              checksumConfig={checksumConfig}
-              onChecksumConfigChange={setChecksumConfig}
-              quickCommandLists={quickCommandLists}
-              currentQuickCommandListId={currentQuickCommandListId}
-              onQuickCommandListsChange={setQuickCommandLists}
-              onCurrentQuickCommandListChange={setCurrentQuickCommandListId}
-              onSendQuickCommand={handleSendQuickCommand}
-              onSendSelectedQuickCommands={handleSendSelectedQuickCommands}
-              onMinHeightChange={setSendPanelMinHeight}
-            />
-          </div>
-        </div>
-
-        {/* Right OmniDebug v2 Kernel Drawer */}
-        {showOmniDrawer && (
-          <div
-            className="w-80 min-w-[320px] flex flex-col overflow-y-auto z-30"
-            style={{
-              backgroundColor: colors.bgSidebar,
-              borderLeft: `1px solid ${colors.borderDark}`,
-            }}
-          >
-            <div
-              className="px-4 py-3 flex items-center justify-between"
-              style={{ borderBottom: `1px solid ${colors.borderLight}` }}
             >
-              <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: colors.textSecondary }}>
-                OmniDebug v2
-              </span>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setShowOmniDrawer(false)}
-                className="h-6 w-6"
-                style={{ color: colors.textSecondary }}
-              >
-                <X size={14} />
-              </Button>
+              <div
+                className="absolute inset-y-0 -left-1 -right-1 group-hover:bg-opacity-50 transition-colors"
+                style={{
+                  backgroundColor: isResizingSidebar ? colors.accent : 'transparent',
+                }}
+              />
+              <div
+                className="absolute inset-y-0 left-0 w-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                style={{ backgroundColor: colors.accent }}
+              />
             </div>
-            <OmniV2Drawer />
-          </div>
+          </>
         )}
+
+        {/* Right Multi-View Workspace Column */}
+        <div className="flex-1 flex flex-col min-w-0 overflow-hidden" style={{ backgroundColor: colors.bgMain }}>
+          <ChannelTabBar
+            activeView={activeView}
+            onSelectView={setActiveView}
+            legacyPortName={connectionStatus.port_name ?? (selectedPort || null)}
+            legacyConnected={connectionStatus.is_connected}
+            openOmniChannels={openOmniChannels}
+            onCloseOmniChannel={handleCloseOmniChannel}
+            policyVersion={omniSafety?.policy_version ?? 1}
+            stateEpoch={omniSafety?.state_epoch ?? 0}
+          />
+
+          {activeView === 'console' && (
+            <div ref={mainContentRef} className="flex-1 flex flex-col relative min-h-0" style={{ backgroundColor: colors.bgMain }}>
+              {/* Log Viewer */}
+              <div
+                className="flex flex-col min-h-0"
+                style={{
+                  height: logViewerHeight !== null ? logViewerHeight : undefined,
+                  flex: logViewerHeight !== null ? 'none' : `${DEFAULT_LOG_VIEWER_RATIO} 1 0%`,
+                  minHeight: MIN_LOG_VIEWER_HEIGHT,
+                }}
+              >
+                <LogViewer
+                  logs={logs}
+                  onClear={handleClearLogs}
+                  onExport={handleExportLogs}
+                  isConnected={connectionStatus.is_connected}
+                />
+              </div>
+
+              {/* Vertical Resize Handle */}
+              <div
+                className="h-1 cursor-row-resize relative z-30 group"
+                onMouseDown={handleVerticalResizeStart}
+                style={{
+                  backgroundColor: isResizingVertical ? colors.accent : colors.borderDark,
+                }}
+              >
+                <div
+                  className="absolute inset-x-0 -top-1 -bottom-1 group-hover:bg-opacity-50 transition-colors"
+                  style={{
+                    backgroundColor: isResizingVertical ? colors.accent : 'transparent',
+                  }}
+                />
+                <div
+                  className="absolute inset-x-0 top-0 h-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                  style={{ backgroundColor: colors.accent }}
+                />
+              </div>
+
+              {/* Send Panel */}
+              <div
+                className="flex-1 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.2)] z-20"
+                style={{
+                  minHeight: sendPanelMinHeight,
+                }}
+              >
+                <SendPanel
+                  value={sendText}
+                  onChange={setSendText}
+                  format={sendFormat}
+                  onFormatChange={setSendFormat}
+                  onSend={handleSendData}
+                  isConnected={connectionStatus.is_connected}
+                  config={config}
+                  checksumConfig={checksumConfig}
+                  onChecksumConfigChange={setChecksumConfig}
+                  quickCommandLists={quickCommandLists}
+                  currentQuickCommandListId={currentQuickCommandListId}
+                  onQuickCommandListsChange={setQuickCommandLists}
+                  onCurrentQuickCommandListChange={setCurrentQuickCommandListId}
+                  onSendQuickCommand={handleSendQuickCommand}
+                  onSendSelectedQuickCommands={handleSendSelectedQuickCommands}
+                  onMinHeightChange={setSendPanelMinHeight}
+                />
+              </div>
+            </div>
+          )}
+
+          {activeView === 'transports' && (
+            <TransportsWorkspace
+              openChannels={openOmniChannels}
+              onChannelsChanged={refreshOmniState}
+            />
+          )}
+
+          {activeView === 'safety' && (
+            <SafetyCockpit
+              safety={omniSafety}
+              openChannels={openOmniChannels}
+              onRefresh={refreshOmniState}
+            />
+          )}
+
+          {activeView === 'blackbox' && <BlackboxWorkspace />}
+        </div>
       </div>
 
       {/* Status Bar */}

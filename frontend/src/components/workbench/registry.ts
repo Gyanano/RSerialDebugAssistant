@@ -1,0 +1,46 @@
+//! Extensible Workbench View Registry.
+//!
+//! Adding a future capability (e.g., Waveform Plotter, CAN DBC Inspector, Automation Flow Editor)
+//! only requires registering a new entry here and mounting its workspace component.
+
+export type WorkbenchViewId = 'console' | 'transports' | 'safety' | 'blackbox';
+
+export interface WorkbenchViewDescriptor {
+  id: WorkbenchViewId;
+  label: string;
+  shortLabel: string;
+  description: string;
+  /** Whether this view uses the left resizable context sidebar. */
+  hasSidebar: boolean;
+}
+
+export const WORKBENCH_VIEWS: WorkbenchViewDescriptor[] = [
+  {
+    id: 'console',
+    label: 'Serial & Channel Console',
+    shortLabel: 'Console',
+    description: 'Real-time TX/RX log viewer, framing, checksums, and quick commands',
+    hasSidebar: true,
+  },
+  {
+    id: 'transports',
+    label: 'Multi-Transport Hub',
+    shortLabel: 'Transports',
+    description: 'Discover and manage UART, TCP, UDP, CAN, and BLE GATT channels',
+    hasSidebar: false,
+  },
+  {
+    id: 'safety',
+    label: 'Safety Governance (L0/L1/L2)',
+    shortLabel: 'Safety',
+    description: 'L0 Propose-then-Sign approvals, L1 Monotonic Ratchet, L2 Sandbox & Human Preemption',
+    hasSidebar: false,
+  },
+  {
+    id: 'blackbox',
+    label: 'Blackbox & MCP Hub',
+    shortLabel: 'Blackbox',
+    description: 'Flight-recorder ring snapshots, JSON export, and AI Agent MCP stdio setup',
+    hasSidebar: false,
+  },
+];
