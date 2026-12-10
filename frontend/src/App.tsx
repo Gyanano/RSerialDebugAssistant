@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import { Settings, PanelLeftClose, PanelLeft } from 'lucide-react';
+import { Settings, PanelLeftClose, PanelLeft, ShieldCheck, X } from 'lucide-react';
 import PortSelector from './components/PortSelector';
 import ConfigPanel from './components/ConfigPanel';
 import LogViewer from './components/LogViewer';
 import SendPanel, { SEND_PANEL_MIN_HEIGHTS } from './components/SendPanel';
 import StatusBar from './components/StatusBar';
 import SettingsModal from './components/SettingsModal';
+import { OmniV2Drawer } from './components/OmniV2Drawer';
 import { SerialPortInfo, SerialConfig, LogEntry, ConnectionStatus, DataFormat, ChecksumConfig, QuickCommandList, QuickCommand, LineEnding, TextEncoding, FrameSegmentationConfig } from './types';
 import { useTheme } from './contexts/ThemeContext';
 import { useTranslation } from './i18n';
@@ -120,6 +121,7 @@ function App() {
   const [ports, setPorts] = useState<SerialPortInfo[]>([]);
   const [selectedPort, setSelectedPort] = useState<string>('');
   const [showSettings, setShowSettings] = useState(false);
+  const [showOmniDrawer, setShowOmniDrawer] = useState(false);
   const [config, setConfig] = useState<SerialConfig>({
     baud_rate: 115200,
     data_bits: 'Eight',
@@ -724,6 +726,24 @@ function App() {
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setShowOmniDrawer((prev) => !prev)}
+                      className="h-9 w-9 mt-2"
+                      style={{ color: showOmniDrawer ? colors.accent : colors.textSecondary }}
+                    >
+                      <ShieldCheck size={18} />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>OmniDebug v2 Kernel</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
             </div>
           ) : (
             <>
@@ -749,6 +769,24 @@ function App() {
                       </TooltipTrigger>
                       <TooltipContent>
                         <p>{t('sidebar.collapseSidebar')}</p>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setShowOmniDrawer((prev) => !prev)}
+                          className="h-7 w-7"
+                          style={{ color: showOmniDrawer ? colors.accent : colors.textSecondary }}
+                        >
+                          <ShieldCheck size={16} />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p>OmniDebug v2 Kernel</p>
                       </TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
@@ -887,6 +925,36 @@ function App() {
             />
           </div>
         </div>
+
+        {/* Right OmniDebug v2 Kernel Drawer */}
+        {showOmniDrawer && (
+          <div
+            className="w-80 min-w-[320px] flex flex-col overflow-y-auto z-30"
+            style={{
+              backgroundColor: colors.bgSidebar,
+              borderLeft: `1px solid ${colors.borderDark}`,
+            }}
+          >
+            <div
+              className="px-4 py-3 flex items-center justify-between"
+              style={{ borderBottom: `1px solid ${colors.borderLight}` }}
+            >
+              <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: colors.textSecondary }}>
+                OmniDebug v2
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowOmniDrawer(false)}
+                className="h-6 w-6"
+                style={{ color: colors.textSecondary }}
+              >
+                <X size={14} />
+              </Button>
+            </div>
+            <OmniV2Drawer />
+          </div>
+        )}
       </div>
 
       {/* Status Bar */}
