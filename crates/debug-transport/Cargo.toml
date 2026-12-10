@@ -1,0 +1,18 @@
+[package]
+name = "debug-transport"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Media-agnostic Transport trait, plugin registry, and UART/TCP/UDP/Mock plugins."
+
+[dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+debug-core = { path = "../debug-core" }
+serde.workspace = true
+serde_json.workspace = true
+serialport.workspace = true
+tokio.workspace = true

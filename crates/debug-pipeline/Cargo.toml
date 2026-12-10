@@ -1,0 +1,15 @@
+[package]
+name = "debug-pipeline"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Pluggable framing, checksums (ported from frontend), protocol codecs, and recording/blackbox sinks."
+
+[dependencies]
+anyhow.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+debug-core = { path = "../debug-core" }
+serde.workspace = true
+serde_json.workspace = true
