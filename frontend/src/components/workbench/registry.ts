@@ -3,7 +3,12 @@
 //! Adding a future capability (e.g., Waveform Plotter, CAN DBC Inspector, Automation Flow Editor)
 //! only requires registering a new entry here and mounting its workspace component.
 
-export type WorkbenchViewId = 'console' | 'transports' | 'safety' | 'blackbox';
+export type WorkbenchViewId =
+  | 'console'
+  | 'protocol'
+  | 'transports'
+  | 'safety'
+  | 'blackbox';
 
 export interface WorkbenchViewDescriptor {
   id: WorkbenchViewId;
@@ -21,6 +26,13 @@ export const WORKBENCH_VIEWS: WorkbenchViewDescriptor[] = [
     shortLabel: 'Console',
     description: 'Real-time TX/RX log viewer, framing, checksums, and quick commands',
     hasSidebar: true,
+  },
+  {
+    id: 'protocol',
+    label: 'Protocol Parser & Auto-Response',
+    shortLabel: 'Protocol',
+    description: 'Modbus RTU/ASCII, custom binary frame decoder, field extraction, and auto-replies',
+    hasSidebar: false,
   },
   {
     id: 'transports',

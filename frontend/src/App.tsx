@@ -9,11 +9,24 @@ import StatusBar from './components/StatusBar';
 import SettingsModal from './components/SettingsModal';
 import { ActivityRail } from './components/workbench/ActivityRail';
 import { ChannelTabBar } from './components/workbench/ChannelTabBar';
+import { ProtocolWorkspace } from './components/workbench/ProtocolWorkspace';
 import { TransportsWorkspace } from './components/workbench/TransportsWorkspace';
 import { SafetyCockpit } from './components/workbench/SafetyCockpit';
 import { BlackboxWorkspace } from './components/workbench/BlackboxWorkspace';
 import { WorkbenchViewId } from './components/workbench/registry';
 import { omniApi, SafetyStateSummary } from './utils/omniApi';
+import {
+  CustomBinarySchema,
+  DEFAULT_CUSTOM_SCHEMA,
+  ProtocolTemplateId,
+} from './utils/protocolParser';
+import {
+  applyLineEnding,
+  AutoResponseRule,
+  loadAutoResponseRules,
+  matchesAutoResponseRule,
+  saveAutoResponseRules,
+} from './utils/autoResponse';
 import { SerialPortInfo, SerialConfig, LogEntry, ConnectionStatus, DataFormat, ChecksumConfig, QuickCommandList, QuickCommand, LineEnding, TextEncoding, FrameSegmentationConfig } from './types';
 import { useTheme } from './contexts/ThemeContext';
 import { useTranslation } from './i18n';
@@ -129,6 +142,14 @@ function App() {
   const [activeView, setActiveView] = useState<WorkbenchViewId>('console');
   const [openOmniChannels, setOpenOmniChannels] = useState<string[]>([]);
   const [omniSafety, setOmniSafety] = useState<SafetyStateSummary | null>(null);
+  const [protocolTemplate, setProtocolTemplate] = useState<ProtocolTemplateId>('key-value');
+  const [customBinarySchema, setCustomBinarySchema] =
+    useState<CustomBinarySchema>(DEFAULT_CUSTOM_SCHEMA);
+  const [autoResponseEnabled, setAutoResponseEnabled] = useState<boolean>(false);
+  const [autoResponseRules, setAutoResponseRules] = useState<AutoResponseRule[]>(
+    loadAutoResponseRules
+  );
+  const lastAutoRespLogIdRef = useRef<string | null>(null);
   const [config, setConfig] = useState<SerialConfig>({
     baud_rate: 115200,
     data_bits: 'Eight',
@@ -375,6 +396,50 @@ function App() {
     },
     [refreshOmniState]
   );
+
+  // Persist auto-response rules
+  useEffect(() => {
+    saveAutoResponseRules(autoResponseRules);
+  }, [autoResponseRules]);
+
+  // Evaluate incoming RX logs against enabled Auto-Response rules
+  useEffect(() => {
+    if (!autoResponseEnabled || !connectionStatus.is_connected || logs.length === 0) return;
+    const latest = logs[logs.length - 1];
+    const entryKey = `${latest.session ?? 0}:${latest.seq ?? latest.timestamp}:${logs.length}`;
+    if (latest.direction !== 'Received' || entryKey === lastAutoRespLogIdRef.current) return;
+    lastAutoRespLogIdRef.current = entryKey;
+
+    const now = Date.now();
+    const matched = autoResponseRules.filter((rule) => {
+      if (!rule.enabled) return false;
+      if (rule.lastTriggeredAt && now - rule.lastTriggeredAt < rule.cooldownMs) return false;
+      return matchesAutoResponseRule(rule, latest.display_text, latest.data);
+    });
+    if (matched.length === 0) return;
+
+    const matchedIds = new Set(matched.map((r) => r.id));
+    setAutoResponseRules((prev) =>
+      prev.map((r) =>
+        matchedIds.has(r.id) ? { ...r, hitCount: r.hitCount + 1, lastTriggeredAt: now } : r
+      )
+    );
+
+    const encoding = getTextEncoding();
+    matched.forEach((rule) => {
+      const payload =
+        rule.replyFormat === 'Text'
+          ? applyLineEnding(rule.replyContent, rule.lineEnding)
+          : rule.replyContent;
+      invoke('send_data', {
+        data: payload,
+        format: rule.replyFormat,
+        encoding,
+      }).catch((err) => {
+        console.error(`Auto-response "${rule.name}" failed:`, err);
+      });
+    });
+  }, [logs, autoResponseEnabled, autoResponseRules, connectionStatus.is_connected]);
 
   // 使用useCallback确保函数能访问到最新的状态
   const loadPorts = useCallback(async () => {
@@ -924,6 +989,21 @@ function App() {
                 />
               </div>
             </div>
+          )}
+
+          {activeView === 'protocol' && (
+            <ProtocolWorkspace
+              logs={logs}
+              template={protocolTemplate}
+              onTemplateChange={setProtocolTemplate}
+              customSchema={customBinarySchema}
+              onCustomSchemaChange={setCustomBinarySchema}
+              autoResponseEnabled={autoResponseEnabled}
+              onAutoResponseEnabledChange={setAutoResponseEnabled}
+              autoResponseRules={autoResponseRules}
+              onAutoResponseRulesChange={setAutoResponseRules}
+              isConnected={connectionStatus.is_connected}
+            />
           )}
 
           {activeView === 'transports' && (

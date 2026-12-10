@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Terminal,
+  FileCode2,
   Network,
   ShieldCheck,
   HardDriveDownload,
@@ -25,6 +26,7 @@ interface ActivityRailProps {
 
 const VIEW_ICONS: Record<WorkbenchViewId, React.ReactNode> = {
   console: <Terminal size={19} />,
+  protocol: <FileCode2 size={19} />,
   transports: <Network size={19} />,
   safety: <ShieldCheck size={19} />,
   blackbox: <HardDriveDownload size={19} />,
