@@ -10,6 +10,7 @@ import SettingsModal from './components/SettingsModal';
 import { ActivityRail } from './components/workbench/ActivityRail';
 import { ChannelTabBar } from './components/workbench/ChannelTabBar';
 import { ProtocolWorkspace } from './components/workbench/ProtocolWorkspace';
+import { PlotterWorkspace } from './components/workbench/PlotterWorkspace';
 import { TransportsWorkspace } from './components/workbench/TransportsWorkspace';
 import { SafetyCockpit } from './components/workbench/SafetyCockpit';
 import { BlackboxWorkspace } from './components/workbench/BlackboxWorkspace';
@@ -1003,6 +1004,14 @@ function App() {
               autoResponseRules={autoResponseRules}
               onAutoResponseRulesChange={setAutoResponseRules}
               isConnected={connectionStatus.is_connected}
+            />
+          )}
+
+          {activeView === 'plotter' && (
+            <PlotterWorkspace
+              logs={logs}
+              template={protocolTemplate}
+              customSchema={customBinarySchema}
             />
           )}
 

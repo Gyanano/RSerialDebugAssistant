@@ -6,6 +6,7 @@
 export type WorkbenchViewId =
   | 'console'
   | 'protocol'
+  | 'plotter'
   | 'transports'
   | 'safety'
   | 'blackbox';
@@ -32,6 +33,13 @@ export const WORKBENCH_VIEWS: WorkbenchViewDescriptor[] = [
     label: 'Protocol Parser & Auto-Response',
     shortLabel: 'Protocol',
     description: 'Modbus RTU/ASCII, custom binary frame decoder, field extraction, and auto-replies',
+    hasSidebar: false,
+  },
+  {
+    id: 'plotter',
+    label: 'Waveform Plotter & Playback',
+    shortLabel: 'Plotter',
+    description: '60fps multi-channel Canvas oscilloscope, session recording/replay, and PNG/CSV export',
     hasSidebar: false,
   },
   {
