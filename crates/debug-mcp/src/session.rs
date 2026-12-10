@@ -135,6 +135,28 @@ impl OmniSessionManager {
                     .and_then(|v| v.as_u64())
                     .unwrap_or(115200) as u32,
             },
+            "tcp" => {
+                let host = config.get("host").and_then(|v| v.as_str()).unwrap_or("127.0.0.1");
+                let port = config.get("port").and_then(|v| v.as_u64()).unwrap_or(0) as u16;
+                format!("{host}:{port}")
+                    .parse()
+                    .map(|peer_addr| TransportMeta::Tcp { peer_addr })
+                    .unwrap_or_else(|_| TransportMeta::MockReplay {
+                        source: format!("mcp:{kind}"),
+                    })
+            }
+            "udp" => {
+                let remote = config
+                    .get("remote_addr")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("127.0.0.1:0");
+                remote
+                    .parse()
+                    .map(|peer_addr| TransportMeta::Udp { peer_addr })
+                    .unwrap_or_else(|_| TransportMeta::MockReplay {
+                        source: format!("mcp:{kind}"),
+                    })
+            }
             _ => TransportMeta::MockReplay {
                 source: format!("mcp:{kind}"),
             },

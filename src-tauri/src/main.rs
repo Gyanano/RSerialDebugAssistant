@@ -8,6 +8,7 @@ use tauri::State;
 mod serial_manager;
 mod bus;
 mod framing;
+mod omni_bridge;
 mod types;
 mod updater;
 
@@ -89,10 +90,11 @@ fn spawn_frame_pump(app: &tauri::App) {
 }
 
 // Application state
-struct AppState {
+pub struct AppState {
     serial_manager: Mutex<SerialManager>,
     sessions: Mutex<HashMap<String, SerialConfig>>,
     update_downloading: AtomicBool,
+    pub omni: std::sync::Arc<debug_mcp::OmniSessionManager>,
 }
 
 impl Default for AppState {
@@ -101,6 +103,7 @@ impl Default for AppState {
             serial_manager: Mutex::new(SerialManager::new()),
             sessions: Mutex::new(HashMap::new()),
             update_downloading: AtomicBool::new(false),
+            omni: omni_bridge::build_default_omni_session(),
         }
     }
 }
@@ -486,7 +489,17 @@ fn main() {
             check_for_updates,
             download_update,
             launch_installer_and_exit,
-            open_url
+            open_url,
+            omni_bridge::omni_list_transports,
+            omni_bridge::omni_discover_endpoints,
+            omni_bridge::omni_open_channel,
+            omni_bridge::omni_close_channel,
+            omni_bridge::omni_list_open_channels,
+            omni_bridge::omni_get_safety_state,
+            omni_bridge::omni_propose_l0_change,
+            omni_bridge::omni_commit_l0_proposal,
+            omni_bridge::omni_human_preempt_channel,
+            omni_bridge::omni_freeze_blackbox_snapshot
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
