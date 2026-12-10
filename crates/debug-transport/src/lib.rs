@@ -1,6 +1,8 @@
 //! Media-agnostic transport abstraction supporting both byte-stream (UART, TCP)
 //! and message-oriented (CAN, UDP, BLE GATT) links via split reader/writer tasks.
 
+pub mod ble;
+pub mod can;
 pub mod mock;
 pub mod tcp;
 pub mod uart;
@@ -68,12 +70,14 @@ impl TransportRegistry {
         Self::default()
     }
 
-    /// Creates a registry pre-loaded with all built-in production transports (`uart`, `tcp`, `udp`).
+    /// Creates a registry pre-loaded with all built-in transports (`uart`, `tcp`, `udp`, `can`, `ble`).
     pub fn with_builtins() -> Self {
         let reg = Self::new();
         reg.register(Arc::new(uart::UartTransportFactory));
         reg.register(Arc::new(tcp::TcpTransportFactory));
         reg.register(Arc::new(udp::UdpTransportFactory));
+        reg.register(Arc::new(can::CanTransportFactory));
+        reg.register(Arc::new(ble::BleGattTransportFactory));
         reg
     }
 
