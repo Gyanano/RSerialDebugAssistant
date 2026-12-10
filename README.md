@@ -299,23 +299,24 @@ npm run build                       # Vite production build
 
 ## 🗺️ Roadmap
 
-We are actively working on new features to make RSerial Debug Assistant even more powerful:
+All core v2 architecture & planned roadmap capabilities are now implemented on `develop`:
 
-### 📦 Data Parsing & Packaging (Planned)
-- **Protocol Parser** - Define custom data frame structures with header, payload, and checksum
-- **Protocol Templates** - Built-in support for common protocols (Modbus RTU/ASCII, custom frames)
-- **Data Field Extraction** - Parse received data into named fields for analysis
-- **Auto-Response** - Configure automatic replies based on received data patterns
+### 📦 Data Parsing & Packaging
+- ✅ **Protocol Parser** - Define custom binary frame structures with header magic, typed multi-endian fields, scale/bias, and trailing checksum
+- ✅ **Protocol Templates** - Built-in support for Modbus RTU/ASCII, Key=Value / FireWater CSV, and Custom Binary Frames
+- ✅ **Data Field Extraction** - Real-time decoding of received data into named fields
+- ✅ **Auto-Response** - Pattern-based automatic replies (Contains / Regex / Hex) with cooldowns and line endings
 
-### 📊 Real-time Data Visualization (Planned)
-- **Waveform Plotter** - Real-time plotting of parsed numeric values
-- **Multi-channel Display** - Monitor multiple data fields simultaneously
-- **Data Recording & Playback** - Record sessions and replay for analysis
-- **Export Charts** - Save plots as images or CSV data
+### 📊 Real-time Data Visualization
+- ✅ **Waveform Plotter** - 60fps High-DPI HTML5 Canvas oscilloscope plotting parsed numeric values
+- ✅ **Multi-channel Display** - Toggle individual series with live Latest / Min / Avg / Max stats
+- ✅ **Data Recording & Playback** - Record captured sessions and scrub/replay at 0.5x / 1x / 2x
+- ✅ **Export Charts** - One-click export as PNG image or timestamped CSV data
 
-### 🔧 Advanced Tools (Planned)
-- **Data Triggers & Alerts** - Set up notifications based on data patterns or thresholds
-- **Virtual Serial Port** - Create virtual COM port pairs for testing
+### 🔧 Advanced Tools & v2 Platform Kernel
+- ✅ **Data Triggers & Alerts** - Real-time pattern and numeric threshold triggers with severity alerts & history log
+- ✅ **Virtual Loopback & Multi-Transport** - Paired VCOM loopback tester plus media-agnostic UART, TCP, UDP, CAN (`vcan`), and BLE GATT (`vble`) channels
+- ✅ **AI Agent MCP & Safety Kernel** - Standalone `omnidebug-mcp` stdio server governed by the Strict AND (`L0 ∧ L1 ∧ L2`) safety kernel and Flight-Recorder Blackbox
 
 > Have a feature request? [Open an issue](https://github.com/Gyanano/RSerialDebugAssistant/issues) to let us know!
 

@@ -11,6 +11,7 @@ import { ActivityRail } from './components/workbench/ActivityRail';
 import { ChannelTabBar } from './components/workbench/ChannelTabBar';
 import { ProtocolWorkspace } from './components/workbench/ProtocolWorkspace';
 import { PlotterWorkspace } from './components/workbench/PlotterWorkspace';
+import { TriggersWorkspace } from './components/workbench/TriggersWorkspace';
 import { TransportsWorkspace } from './components/workbench/TransportsWorkspace';
 import { SafetyCockpit } from './components/workbench/SafetyCockpit';
 import { BlackboxWorkspace } from './components/workbench/BlackboxWorkspace';
@@ -19,6 +20,7 @@ import { omniApi, SafetyStateSummary } from './utils/omniApi';
 import {
   CustomBinarySchema,
   DEFAULT_CUSTOM_SCHEMA,
+  parseFrame,
   ProtocolTemplateId,
 } from './utils/protocolParser';
 import {
@@ -28,6 +30,13 @@ import {
   matchesAutoResponseRule,
   saveAutoResponseRules,
 } from './utils/autoResponse';
+import {
+  DataTriggerRule,
+  evaluateTriggerRule,
+  loadTriggerRules,
+  saveTriggerRules,
+  TriggerEvent,
+} from './utils/dataTriggers';
 import { SerialPortInfo, SerialConfig, LogEntry, ConnectionStatus, DataFormat, ChecksumConfig, QuickCommandList, QuickCommand, LineEnding, TextEncoding, FrameSegmentationConfig } from './types';
 import { useTheme } from './contexts/ThemeContext';
 import { useTranslation } from './i18n';
@@ -151,6 +160,9 @@ function App() {
     loadAutoResponseRules
   );
   const lastAutoRespLogIdRef = useRef<string | null>(null);
+  const [triggerRules, setTriggerRules] = useState<DataTriggerRule[]>(loadTriggerRules);
+  const [triggerEvents, setTriggerEvents] = useState<TriggerEvent[]>([]);
+  const lastTriggerLogIdRef = useRef<string | null>(null);
   const [config, setConfig] = useState<SerialConfig>({
     baud_rate: 115200,
     data_bits: 'Eight',
@@ -402,6 +414,60 @@ function App() {
   useEffect(() => {
     saveAutoResponseRules(autoResponseRules);
   }, [autoResponseRules]);
+
+  // Persist data trigger rules
+  useEffect(() => {
+    saveTriggerRules(triggerRules);
+  }, [triggerRules]);
+
+  // Evaluate incoming RX logs against enabled Data Triggers & Alerts
+  useEffect(() => {
+    if (logs.length === 0) return;
+    const latest = logs[logs.length - 1];
+    const entryKey = `${latest.session ?? 0}:${latest.seq ?? latest.timestamp}:${logs.length}`;
+    if (latest.direction !== 'Received' || entryKey === lastTriggerLogIdRef.current) return;
+    lastTriggerLogIdRef.current = entryKey;
+
+    const parsed = parseFrame(
+      protocolTemplate,
+      { text: latest.display_text, rawBytes: latest.data },
+      customBinarySchema
+    );
+    const now = Date.now();
+    const fired: TriggerEvent[] = [];
+    const firedIds = new Set<string>();
+
+    for (const rule of triggerRules) {
+      if (!rule.enabled) continue;
+      if (rule.lastTriggeredAt && now - rule.lastTriggeredAt < rule.cooldownMs) continue;
+      const msg = evaluateTriggerRule(rule, latest.display_text, parsed.fields);
+      if (msg) {
+        firedIds.add(rule.id);
+        fired.push({
+          id: `${now}-${rule.id}`,
+          ruleId: rule.id,
+          ruleName: rule.name,
+          severity: rule.severity,
+          message: msg,
+          timestamp: new Date().toLocaleTimeString(),
+        });
+        if (rule.severity === 'critical') {
+          toast.error(`${rule.name}: ${msg}`);
+        } else if (rule.severity === 'warning') {
+          toast.warning(`${rule.name}: ${msg}`);
+        } else {
+          toast.info(`${rule.name}: ${msg}`);
+        }
+      }
+    }
+
+    if (fired.length > 0) {
+      setTriggerRules((prev) =>
+        prev.map((r) => (firedIds.has(r.id) ? { ...r, lastTriggeredAt: now } : r))
+      );
+      setTriggerEvents((prev) => [...fired, ...prev].slice(0, 100));
+    }
+  }, [logs, triggerRules, protocolTemplate, customBinarySchema]);
 
   // Evaluate incoming RX logs against enabled Auto-Response rules
   useEffect(() => {
@@ -804,6 +870,7 @@ function App() {
           onOpenSettings={() => setShowSettings(true)}
           pendingL0Count={omniSafety?.pending_l0_proposals.length ?? 0}
           openChannelCount={openOmniChannels.length}
+          alertCount={triggerEvents.length}
         />
 
         {/* Context Sidebar (Serial Console configuration) */}
@@ -1012,6 +1079,16 @@ function App() {
               logs={logs}
               template={protocolTemplate}
               customSchema={customBinarySchema}
+            />
+          )}
+
+          {activeView === 'triggers' && (
+            <TriggersWorkspace
+              rules={triggerRules}
+              onRulesChange={setTriggerRules}
+              events={triggerEvents}
+              onClearEvents={() => setTriggerEvents([])}
+              onChannelsChanged={refreshOmniState}
             />
           )}
 

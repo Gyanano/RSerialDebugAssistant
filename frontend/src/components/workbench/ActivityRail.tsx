@@ -3,6 +3,7 @@ import {
   Terminal,
   FileCode2,
   Activity,
+  BellRing,
   Network,
   ShieldCheck,
   HardDriveDownload,
@@ -23,12 +24,14 @@ interface ActivityRailProps {
   onOpenSettings: () => void;
   pendingL0Count: number;
   openChannelCount: number;
+  alertCount?: number;
 }
 
 const VIEW_ICONS: Record<WorkbenchViewId, React.ReactNode> = {
   console: <Terminal size={19} />,
   protocol: <FileCode2 size={19} />,
   plotter: <Activity size={19} />,
+  triggers: <BellRing size={19} />,
   transports: <Network size={19} />,
   safety: <ShieldCheck size={19} />,
   blackbox: <HardDriveDownload size={19} />,
@@ -42,6 +45,7 @@ export const ActivityRail: React.FC<ActivityRailProps> = ({
   onOpenSettings,
   pendingL0Count,
   openChannelCount,
+  alertCount = 0,
 }) => {
   const { colors } = useTheme();
   const activeMeta = WORKBENCH_VIEWS.find((v) => v.id === activeView);
@@ -61,6 +65,8 @@ export const ActivityRail: React.FC<ActivityRailProps> = ({
           const badge =
             view.id === 'safety' && pendingL0Count > 0
               ? pendingL0Count
+              : view.id === 'triggers' && alertCount > 0
+              ? alertCount
               : view.id === 'transports' && openChannelCount > 0
               ? openChannelCount
               : null;

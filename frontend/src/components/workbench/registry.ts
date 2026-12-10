@@ -7,6 +7,7 @@ export type WorkbenchViewId =
   | 'console'
   | 'protocol'
   | 'plotter'
+  | 'triggers'
   | 'transports'
   | 'safety'
   | 'blackbox';
@@ -40,6 +41,13 @@ export const WORKBENCH_VIEWS: WorkbenchViewDescriptor[] = [
     label: 'Waveform Plotter & Playback',
     shortLabel: 'Plotter',
     description: '60fps multi-channel Canvas oscilloscope, session recording/replay, and PNG/CSV export',
+    hasSidebar: false,
+  },
+  {
+    id: 'triggers',
+    label: 'Triggers, Alerts & Virtual Loopback',
+    shortLabel: 'Triggers',
+    description: 'Pattern and threshold alerts plus zero-hardware virtual port loopback tester',
     hasSidebar: false,
   },
   {
