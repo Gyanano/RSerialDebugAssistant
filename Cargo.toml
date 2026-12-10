@@ -6,6 +6,7 @@ members = [
     "crates/debug-pipeline",
     "crates/debug-safety",
     "crates/debug-automation",
+    "crates/debug-mcp",
 ]
 # Keep legacy Tauri desktop crate decoupled during Phase 1/2 migration so
 # existing CI/release builds remain 100% untouched until Phase 3 cutover.
@@ -26,4 +27,4 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 serialport = "4.4"
 thiserror = "2.0"
-tokio = { version = "1.40", features = ["rt", "rt-multi-thread", "sync", "time", "macros", "net", "io-util"] }
+tokio = { version = "1.40", features = ["rt", "rt-multi-thread", "sync", "time", "macros", "net", "io-util", "io-std"] }

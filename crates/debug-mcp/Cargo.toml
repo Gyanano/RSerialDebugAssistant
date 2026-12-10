@@ -1,0 +1,23 @@
+[package]
+name = "debug-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Headless MCP JSON-RPC 2.0 server and OmniSessionManager exposing OmniDebug transports, L0/L1/L2 safety governance, and Blackbox snapshots to AI Agents."
+
+[[bin]]
+name = "omnidebug-mcp"
+path = "src/bin/omnidebug-mcp.rs"
+
+[dependencies]
+anyhow.workspace = true
+bytes.workspace = true
+debug-automation = { path = "../debug-automation" }
+debug-core = { path = "../debug-core" }
+debug-pipeline = { path = "../debug-pipeline" }
+debug-safety = { path = "../debug-safety" }
+debug-transport = { path = "../debug-transport" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
